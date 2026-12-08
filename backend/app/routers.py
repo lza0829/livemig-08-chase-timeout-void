@@ -66,3 +66,69 @@ def 对端认领起卷(body: 程号体 = 程号体()):
 @api.post("/零一主链")
 def 零一主链():
     return service.零一主链()
+
+
+class 拨钟体(BaseModel):
+    秒: float = 0.0
+    复原: bool = False
+
+
+@api.post("/拨钟")
+def 拨钟(body: 拨钟体):
+    from app.modules.追赶超时作废 import chase_timeout_gate as 闸
+
+    if body.复原:
+        闸.复原钟()
+    else:
+        闸.拨钟(body.秒)
+    return {"ok": True, "钟偏": body.秒 if not body.复原 else 0.0}
+
+
+@api.get("/看寿期")
+def 看寿期(程号: str | None = None):
+    return service.看寿期(程号)
+
+
+@api.post("/清废扫超时列")
+def 清废扫超时列():
+    return service.清废扫()
+
+
+@api.post("/补废扫")
+def 补废扫():
+    return service.补废扫()
+
+
+@api.get("/废证")
+def 废证():
+    return service.导出废证()
+
+
+@api.get("/体检")
+def 体检():
+    return service.体检()
+
+
+@api.get("/残景")
+def 残景(程号: str | None = None):
+    """chase_void_ok / chase_void_torn 两景，供前端与脚本取。"""
+    from app.db import connect
+    from app.modules.追赶超时作废 import chase_timeout_gate as 闸
+
+    con = connect()
+    try:
+        if not 程号:
+            条 = con.execute(
+                "SELECT 程号 FROM 迁程条 ORDER BY 程号 DESC LIMIT 1"
+            ).fetchone()
+            if not 条:
+                return {"ok": False, "err": "无迁程"}
+            程号 = 条["程号"]
+        return {
+            "ok": True,
+            "chase_void_ok": 闸.chase_void_ok(con, 程号),
+            "chase_void_torn": 闸.chase_void_torn(con, 程号),
+        }
+    finally:
+        con.close()
+

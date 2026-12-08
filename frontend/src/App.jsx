@@ -8,6 +8,7 @@ const STAGES = [
   { id: "切轨窗", hint: "短窗停机切轨" },
   { id: "认领席", hint: "对端起卷认领" },
   { id: "页差帘", hint: "源对端页账" },
+  { id: "追废", hint: "寿期到点作废" },
   { id: "迁成核", hint: "四位同票核对" },
 ];
 
@@ -37,6 +38,24 @@ function say(path, r) {
       text: `认领 ${r.席号} · 卷 ${r.对端卷号} · ${pass ? "迁成核通过" : "迁成核未齐"}`,
       bad: !pass,
     };
+  }
+  if (path === "/清废扫超时列") {
+    const n = r.废数 ?? 0;
+    return {
+      text: n ? `清废扫作废 ${n} 程 · ${r.废.map((v) => v.废证号).join("、")}` : "无到期超时列",
+      bad: false,
+    };
+  }
+  if (path === "/补废扫") {
+    const n = r.补数 ?? 0;
+    const 残 = r.残留?.length ?? 0;
+    return {
+      text: n ? `补废单 ${n} 条 · 残留 ${残}` : `无缺口 · 残留 ${残}`,
+      bad: 残 > 0,
+    };
+  }
+  if (path === "/拨钟") {
+    return { text: `钟偏 ${r.钟偏} 秒`, bad: false };
   }
   if (path === "/零一主链") {
     const pass = r.迁成核?.通过;
@@ -116,7 +135,7 @@ export default function App() {
           <div className="ops">
             <button className="primary" onClick={() => act("/追赶一轮", {})}>追赶一轮</button>
           </div>
-          <Sheet rows={data.脏页} cols={["环号", "程号", "迭代", "脏页数", "收敛"]} />
+          <Sheet rows={data.脏页} cols={["环号", "程号", "迭代", "脏页数", "收敛", "态"]} />
         </>
       );
     }
@@ -126,7 +145,7 @@ export default function App() {
           <div className="ops">
             <button className="primary" onClick={() => act("/开窗切轨", {})}>开窗切轨</button>
           </div>
-          <Sheet rows={data.切轨} cols={["窗号", "程号", "停机毫秒", "态"]} />
+          <Sheet rows={data.切轨} cols={["窗号", "程号", "停机毫秒", "态", "超时灯"]} />
         </>
       );
     }
@@ -136,7 +155,34 @@ export default function App() {
           <div className="ops">
             <button className="primary" onClick={() => act("/对端认领起卷", {})}>对端认领起卷</button>
           </div>
-          <Sheet rows={data.认领} cols={["席号", "程号", "对端卷号", "态"]} />
+          <Sheet rows={data.认领} cols={["席号", "程号", "对端卷号", "态", "让出"]} />
+        </>
+      );
+    }
+    if (stage === "追废") {
+      const 体 = data.体检;
+      const 到 = data.截止 || [];
+      return (
+        <>
+          <div className="ops">
+            <button onClick={() => act("/拨钟", { 秒: 901 })}>拨过寿期</button>
+            <button onClick={() => act("/拨钟", { 复原: true })}>复原钟</button>
+            <button className="primary" onClick={() => act("/清废扫超时列")}>清废扫超时列</button>
+            <button onClick={() => act("/补废扫")}>补废扫</button>
+          </div>
+          <p className={`verdict ${体?.净 ? "pass" : "fail"}`}>
+            {体?.净 ? "整笔净：证、席、环、灯四面对齐" : `拧花 ${体?.条数 ?? 0} 处 · ${体?.违规?.[0]?.错码 || ""}`}
+          </p>
+          <h3 className="subhead">截止戳 / 寿期世代</h3>
+          <Sheet rows={到} cols={["程号", "态", "寿期世代", "剩余毫秒", "过期"]} />
+          <h3 className="subhead">废证</h3>
+          <Sheet rows={data.废证} cols={["废证号", "寿期世代", "程号", "截止戳", "完整"]} />
+          {data.缺口?.length ? (
+            <>
+              <h3 className="subhead">缺口</h3>
+              <Sheet rows={data.缺口} cols={["程号", "态", "缺口"]} />
+            </>
+          ) : null}
         </>
       );
     }

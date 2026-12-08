@@ -11,7 +11,7 @@ def data_dir() -> Path:
 
 def connect() -> sqlite3.Connection:
     data_dir().mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(data_dir() / "livemig.db")
+    con = sqlite3.connect(data_dir() / "livemig.db", timeout=30)
     con.row_factory = sqlite3.Row
     return con
 
